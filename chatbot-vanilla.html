@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>BM's Assistant — Embeddable Chatbot</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --black:#111111;--muted:#6b7280;--bot-bg:#F3F4F6;--user-bg:#DFF3F1;--accent:#C9A84C;--white:#ffffff;
+    }
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,Arial;background:transparent}
+
+    /* Floating launcher */
+    .chat-launcher{position:fixed;right:18px;bottom:18px;z-index:9999}
+    .launcher-btn{width:64px;height:64px;border-radius:999px;background:var(--black);display:grid;place-items:center;border:3px solid rgba(0,0,0,0.6);cursor:pointer;box-shadow:0 10px 30px rgba(4,4,8,0.3);transition:transform .18s}
+    .launcher-btn:hover{transform:translateY(-4px)}
+    .launcher-logo{width:40px;height:40px;border-radius:10px;object-fit:cover}
+
+    /* Chat window */
+    .chat-window{position:fixed;right:18px;bottom:92px;width:360px;height:500px;background:var(--white);border-radius:14px;box-shadow:0 20px 60px rgba(2,6,23,0.35);overflow:hidden;display:flex;flex-direction:column;transform:translateY(12px) scale(.98);opacity:0;pointer-events:none}
+    .chat-window.open{transform:none;opacity:1;pointer-events:auto;animation:slideUp .28s cubic-bezier(.2,.9,.2,1)}
+    @keyframes slideUp{from{transform:translateY(12px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+
+    /* Header */
+    .chat-header{background:var(--black);color:var(--white);padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .chat-header .left{display:flex;gap:10px;align-items:center}
+    .chat-header img.logo{width:36px;height:36px;border-radius:8px;object-fit:cover}
+    .chat-title{font-weight:700}
+    .chat-sub{font-size:12px;color:var(--muted)}
+    .chat-header .actions{display:flex;gap:8px;align-items:center}
+    .wa-link{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#25D366;color:#fff;text-decoration:none}
+    .close-btn{background:transparent;border:0;color:#fff;font-size:18px;cursor:pointer}
+
+    /* Body */
+    .chat-body{flex:1;background:var(--bot-bg);padding:12px;overflow:auto;scroll-behavior:smooth}
+    .messages{display:flex;flex-direction:column;gap:10px;}
+
+    /* bubbles */
+    .bubble{max-width:82%;padding:10px 12px;border-radius:12px;box-shadow:0 8px 20px rgba(2,6,23,0.06);white-space:pre-wrap}
+    .bubble.bot{background:var(--white);align-self:flex-start;color:#111;border-bottom-left-radius:6px}
+    .bubble.user{background:var(--user-bg);align-self:flex-end;color:#021; border-bottom-right-radius:6px}
+
+    /* suggestion buttons */
+    .suggestions{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0}
+    .suggest-btn{border:1px solid #e6e8eb;background:transparent;padding:8px 12px;border-radius:999px;cursor:pointer;font-weight:600}
+
+    /* footer */
+    .chat-footer{padding:10px 12px;border-top:1px solid #efefef;background:transparent}
+    .typing{display:inline-flex;gap:6px;align-items:center}
+    .dot{width:7px;height:7px;background:#cbd5e1;border-radius:50%;animation:blink 1s infinite}
+    .dot:nth-child(2){animation-delay:.15s}.dot:nth-child(3){animation-delay:.3s}
+    @keyframes blink{0%{opacity:.2}50%{opacity:1}100%{opacity:.2}}
+
+    /* mobile adjustments keep it small */
+    @media(max-width:420px){
+      .chat-window{right:10px;bottom:82px;width:92vw;height:72vh;border-radius:12px}
+      .launcher-btn{right:12px;bottom:12px}
+    }
+  </style>
+</head>
+<body>
+
+<div class="chat-launcher">
+  <div class="chat-window" id="bm-chat-window" aria-hidden="true">
+    <div class="chat-header">
+      <div class="left">
+        <img src="imports/image-2.png" class="logo" alt="BM"/>
+        <div>
+          <div class="chat-title">BM's Assistant</div>
+          <div class="chat-sub">Online • Typically replies instantly</div>
+        </div>
+      </div>
+      <div class="actions">
+        <a class="wa-link" id="wa-link" href="https://wa.me/03247800007" target="_blank" rel="noopener noreferrer" title="Chat on WhatsApp">
+          <!-- simple WhatsApp SVG -->
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20.52 3.478A11.955 11.955 0 0012 0C5.373 0 .043 5.33.043 11.958c0 2.11.55 4.177 1.596 6.007L0 24l6.192-1.62A11.92 11.92 0 0012 23.916c6.627 0 11.958-5.33 11.958-11.958 0-3.2-1.245-6.2-3.438-8.48z" fill="#25D366"/><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.472-.149-.672.149-.198.297-.767.967-.94 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.463-2.39-1.475-.885-.788-1.48-1.761-1.653-2.058-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.52.149-.174.198-.298.297-.497.099-.198.05-.372-.025-.52-.074-.149-.672-1.62-.92-2.218-.242-.58-.487-.5-.672-.51l-.573-.01c-.198 0-.52.074-.793.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.077 4.487  .709.306 1.26.489 1.691.626.71.226 1.357.194 1.869.118.57-.085 1.758-.72 2.006-1.413.248-.692.248-1.286.173-1.413-.074-.128-.272-.198-.57-.347z" fill="#fff"/></svg>
+        </a>
+        <button class="close-btn" id="bm-close">✕</button>
+      </div>
+    </div>
+
+    <div class="chat-body" id="bm-body">
+      <div class="messages" id="bm-messages">
+        <!-- messages go here -->
+      </div>
+      <div id="bm-suggestions" class="suggestions" aria-hidden="true">
+        <!-- suggestion buttons injected here -->
+      </div>
+    </div>
+
+    <div class="chat-footer" id="bm-footer" aria-hidden="true">
+      <div id="bm-typing" class="typing" style="display:none"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+    </div>
+  </div>
+
+  <button class="launcher-btn" id="bm-launch">
+    <!-- robot SVG placeholder -->
+    <svg width="40" height="40" viewBox="0 0 24 24" class="launcher-logo" xmlns="http://www.w3.org/2000/svg" fill="none"><rect width="24" height="24" rx="4" fill="#111"/><path d="M7 10v1a1 1 0 001 1h8a1 1 0 001-1v-1" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="8" y="5" width="8" height="3" rx="1" fill="#fff"/><circle cx="9.2" cy="12.6" r=".8" fill="#fff"/><circle cx="14.8" cy="12.6" r=".8" fill="#fff"/></svg>
+  </button>
+</div>
+
+<script>
+(function(){
+  // Elements
+  const launch = document.getElementById('bm-launch');
+  const win = document.getElementById('bm-chat-window');
+  const closeBtn = document.getElementById('bm-close');
+  const messagesEl = document.getElementById('bm-messages');
+  const suggestionsEl = document.getElementById('bm-suggestions');
+  const typingEl = document.getElementById('bm-typing');
+  const bodyEl = document.getElementById('bm-body');
+
+  // Knowledge base & flows
+  const mainQuestions = [
+    {key:'about', label:'🏢 About Our Company'},
+    {key:'services', label:'🛠️ Our Services'},
+    {key:'team', label:'👥 Meet the Team'},
+    {key:'contact', label:'📞 Contact Information'},
+    {key:'careers', label:'💼 Career Opportunities'},
+    {key:'chairman', label:'👔 Chairman'},
+    {key:'pricing', label:'💰 Pricing & Plans'},
+    {key:'custom', label:'🔧 Custom Solutions'}
+  ];
+
+  const related = {
+    about:['founded','location','awards'],
+    services:['pricing','delivery','custom'],
+    team:['chairman','teamsize','join'],
+    contact:['email','phone','hours'],
+    careers:['apply','openings','internship'],
+    chairman:['background','experience','contact'],
+    pricing:['discounts','estimates','contact'],
+    custom:['process','timeline','contact']
+  };
+
+  const kb = {
+    about: 'We are BM Solicitor (Pvt) Limited, providing expert legal services across corporate, property, and litigation practice areas.',
+    services: 'We offer Corporate Law, Property & Conveyancing, Litigation, Regulatory Advisory and Project Advisory services.',
+    team: 'Our team contains skilled solicitors and advisors led by our Chairman.',
+    contact: 'Address: Punjab, Pakistan\nPhone: +92 324 7800007\nEmail: info@bmsolicitors.example',
+    careers: 'We hire legal professionals and support staff. Send CV to careers@bmsolicitors.example',
+    chairman: 'Chairman: Syed Shabi ul Hassan Bukhari — seasoned legal professional with decades of experience.',
+    pricing: 'Pricing is project-based. Contact us for a tailored quote.',
+    custom: 'Yes, we build custom solutions tailored to client needs.',
+    founded: 'Founded with a mission to provide dependable legal services across sectors.',
+    location: 'Headquartered in Punjab, Pakistan with regional partnerships.',
+    awards: 'Recognized for client service and successful project advisory.',
+    delivery: 'We follow clear timelines and keep clients updated throughout the project lifecycle.',
+    email: 'info@bmsolicitors.example',
+    phone: '+92 324 7800007',
+    hours: 'Mon–Fri, 9AM–6PM',
+    apply: 'Send your CV to careers@bmsolicitors.example or apply via Careers page.',
+    openings: 'Openings vary; contact HR for current positions.',
+    internship: 'We offer internships; email internships@bmsolicitors.example'
+  };
+
+  // Helpers
+  function el(html){ const d=document.createElement('div'); d.innerHTML=html; return d.firstElementChild; }
+  function scrollToBottom(){ bodyEl.scrollTop = bodyEl.scrollHeight; }
+
+  function renderSuggestions(keys){
+    suggestionsEl.innerHTML='';
+    if(!keys || !keys.length) return;
+    suggestionsEl.setAttribute('aria-hidden','false');
+    keys.forEach(k=>{
+      const btn = document.createElement('button');
+      btn.className = 'suggest-btn';
+      const label = (mainQuestions.find(m=>m.key===k)|| mainQuestions.find(m=>m.key===k) || {label: (kb[k] ? k : k)}).label || (kb[k]||k);
+      // if key exists in mainQuestions use the label, else make readable
+      btn.textContent = (mainQuestions.find(m=>m.key===k)? mainQuestions.find(m=>m.key===k).label : (k.charAt(0).toUpperCase()+k.slice(1)));
+      btn.addEventListener('click', ()=>{
+        handleUserChoice(k, btn.textContent);
+      });
+      suggestionsEl.appendChild(btn);
+    });
+  }
+
+  function showMainSuggestions(){
+    renderSuggestions(mainQuestions.map(m=>m.key));
+  }
+
+  function addMessage(from, text){
+    const b = document.createElement('div');
+    b.className = 'bubble '+(from==='user'?'user':'bot');
+    b.textContent = text;
+    messagesEl.appendChild(b);
+    scrollToBottom();
+  }
+
+  function showTyping(on=true){
+    typingEl.style.display = on? 'inline-flex':'none';
+    scrollToBottom();
+  }
+
+  function handleUserChoice(key, label){
+    // move clicked question as user bubble
+    suggestionsEl.innerHTML=''; suggestionsEl.setAttribute('aria-hidden','true');
+    addMessage('user', label);
+    // after 1s show typing, then bot reply
+    showTyping(true);
+    setTimeout(()=>{
+      showTyping(false);
+      const answer = kb[key] || 'Sorry, I do not have details on that right now.';
+      addMessage('bot', answer);
+      // after reply show related if available else main
+      const rel = related[key] || [];
+      setTimeout(()=>{
+        if(rel.length){
+          renderSuggestions(rel);
+        } else {
+          showMainSuggestions();
+        }
+      }, 300);
+    }, 1000 + Math.random()*400);
+  }
+
+  // Open behavior: show initial suggestions immediately
+  function openChat(){
+    win.classList.add('open'); win.setAttribute('aria-hidden','false');
+    messagesEl.innerHTML='';
+    showMainSuggestions();
+    // optional small welcome bot bubble at top (commented per exact request)
+    // addMessage('bot', "👋 Hi, I'm BM's Assistant. How can I help?");
+  }
+  function closeChat(){ win.classList.remove('open'); win.setAttribute('aria-hidden','true'); }
+
+  // Hooks
+  launch.addEventListener('click', ()=>{
+    if(win.classList.contains('open')) closeChat(); else openChat();
+  });
+  closeBtn.addEventListener('click', ()=> closeChat());
+
+  // Accessibility: close on Escape
+  document.addEventListener('keydown', (e)=>{ if(e.key==='Escape') closeChat(); });
+
+  // Prevent clicks inside from bubbling
+  win.addEventListener('click', (e)=> e.stopPropagation());
+  document.body.addEventListener('click', ()=> { if(win.classList.contains('open')) closeChat(); });
+
+  // stop body clicks when clicking launcher or window
+  document.querySelector('.chat-launcher').addEventListener('click', (e)=>e.stopPropagation());
+
+  // initialize: nothing open
+  closeChat();
+})();
+</script>
+
+</body>
+</html>
